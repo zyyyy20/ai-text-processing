@@ -5,12 +5,14 @@ from uuid import UUID
 import redis
 from celery import Celery
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.repositories import get_task
 from app.db.session import get_db
 from app.schemas.tasks import TaskCreate, TaskCreated, TaskRead
+from app.services.redis_events import subscribe_events
 from app.services.task_service import create_and_enqueue_task, query_tasks, request_cancel
 from app.workers.celery_app import celery_app
 
@@ -73,3 +75,15 @@ def cancel_task_endpoint(
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Task not found") from exc
     return TaskRead.model_validate(task)
+
+
+@router.get("/task/{task_id}/stream")
+def stream_task_events(
+    task_id: UUID,
+    redis_client: Annotated[redis.Redis, Depends(get_redis)],
+) -> StreamingResponse:
+    return StreamingResponse(
+        subscribe_events(redis_client, str(task_id)),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
