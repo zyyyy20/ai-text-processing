@@ -12,7 +12,8 @@ from app.core.config import settings
 from app.db.repositories import get_task
 from app.db.session import get_db
 from app.schemas.tasks import TaskCreate, TaskCreated, TaskRead
-from app.services.redis_events import subscribe_events
+from app.schemas.tasks import TaskStatus
+from app.services.redis_events import format_sse, subscribe_events
 from app.services.task_service import create_and_enqueue_task, query_tasks, request_cancel
 from app.workers.celery_app import celery_app
 
@@ -80,8 +81,37 @@ def cancel_task_endpoint(
 @router.get("/task/{task_id}/stream")
 def stream_task_events(
     task_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
     redis_client: Annotated[redis.Redis, Depends(get_redis)],
 ) -> StreamingResponse:
+    task = get_task(db, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.status in {
+        TaskStatus.DONE.value,
+        TaskStatus.FAILED.value,
+        TaskStatus.CANCELLED.value,
+    }:
+        event_name = {
+            TaskStatus.DONE.value: "task_done",
+            TaskStatus.FAILED.value: "task_failed",
+            TaskStatus.CANCELLED.value: "task_cancelled",
+        }[task.status]
+
+        def terminal_event():
+            data = {"status": task.status}
+            if task.status == TaskStatus.DONE.value:
+                data["latencyMs"] = task.latency_ms
+            if task.status == TaskStatus.FAILED.value:
+                data["error"] = task.error_message
+            yield format_sse(event_name, data)
+
+        return StreamingResponse(
+            terminal_event(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     return StreamingResponse(
         subscribe_events(redis_client, str(task_id)),
         media_type="text/event-stream",

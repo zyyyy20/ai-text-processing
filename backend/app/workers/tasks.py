@@ -25,6 +25,13 @@ async def _run_ai_task(task_id: str) -> None:
     started_at = datetime.now(timezone.utc)
 
     try:
+        if _is_cancel_requested(db, redis_client, task_id):
+            task = get_task(db, task_id)
+            if task is not None:
+                mark_task_status(db, task, TaskStatus.CANCELLED.value)
+            publish_event(redis_client, task_id, "task_cancelled", {"status": "cancelled"})
+            return
+
         task = get_task(db, task_id)
         if task is None:
             return
@@ -62,4 +69,13 @@ async def _run_ai_task(task_id: str) -> None:
             mark_task_status(db, task, TaskStatus.FAILED.value, str(exc))
         publish_event(redis_client, task_id, "task_failed", {"status": "failed", "error": str(exc)})
     finally:
+        redis_client.close()
         db.close()
+
+
+def _is_cancel_requested(db, redis_client: redis.Redis, task_id: str) -> bool:
+    if redis_client.get(f"cancel:{task_id}") == "1":
+        return True
+    db.expire_all()
+    task = get_task(db, task_id)
+    return task is not None and task.status == TaskStatus.CANCELLING.value

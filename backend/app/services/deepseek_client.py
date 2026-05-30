@@ -30,9 +30,9 @@ async def stream_chat(messages: list[dict[str, str]]) -> AsyncIterator[str]:
         async with client.stream("POST", url, json=payload, headers=headers) as response:
             response.raise_for_status()
             async for line in response.aiter_lines():
-                if not line.startswith("data: "):
+                if not line.startswith("data:"):
                     continue
-                data = line.removeprefix("data: ").strip()
+                data = line.split(":", 1)[1].strip()
                 if data == "[DONE]":
                     break
                 chunk = _extract_delta(data)
