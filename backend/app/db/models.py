@@ -22,7 +22,7 @@ class Task(Base):
     )
     function_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     input_text: Mapped[str] = mapped_column(Text, nullable=False)
-    output_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    output_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     params: Mapped[dict] = mapped_column(JSON().with_variant(JSONB, "postgresql"), nullable=False)
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default=TaskStatus.PENDING.value, index=True

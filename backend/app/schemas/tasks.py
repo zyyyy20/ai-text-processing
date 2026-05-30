@@ -68,7 +68,7 @@ class TaskRead(BaseModel):
     input_text: str = Field(alias="inputText")
     params: dict[str, Any]
     status: TaskStatus
-    output_text: str | None = Field(default=None, alias="outputText")
+    output_text: str = Field(alias="outputText")
     error_message: str | None = Field(default=None, alias="errorMessage")
     latency_ms: int | None = Field(default=None, alias="latencyMs")
     created_at: datetime = Field(alias="createdAt")

@@ -115,6 +115,19 @@ def test_task_read_uses_spec_fields_and_aliases():
     assert dumped["latencyMs"] == 42
 
 
+def test_task_read_requires_output_text_string():
+    with pytest.raises(ValidationError):
+        TaskRead(
+            id="11111111-1111-1111-1111-111111111111",
+            functionType="translate",
+            inputText="Hello",
+            outputText=None,
+            params={"from": "en", "to": "zh"},
+            status="pending",
+            createdAt="2026-05-30T01:00:00Z",
+        )
+
+
 def test_repository_sets_spec_status_metadata(db_session):
     task = create_task(
         db_session,
@@ -124,6 +137,7 @@ def test_repository_sets_spec_status_metadata(db_session):
     )
 
     assert isinstance(task.id, UUID)
+    assert task.output_text == ""
     assert get_task(db_session, task.id) == task
     assert get_task(db_session, str(task.id)) == task
 
