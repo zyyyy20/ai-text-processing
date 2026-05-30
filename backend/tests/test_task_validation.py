@@ -1,8 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.db.models import Task
-from app.db.repositories import mark_task_status, update_output
+from app.db.repositories import create_task, get_task, list_tasks, mark_task_status, update_output
 from app.schemas.tasks import TaskCreate, TaskCreated, TaskRead, TaskStatus
 
 
@@ -115,16 +114,16 @@ def test_task_read_uses_spec_fields_and_aliases():
 
 
 def test_repository_sets_spec_status_metadata(db_session):
-    task = Task(
+    task = create_task(
+        db_session,
         function_type="translate",
         input_text="Hello",
         params={"from": "en", "to": "zh"},
     )
-    db_session.add(task)
-    db_session.commit()
-    db_session.refresh(task)
 
-    running_task = mark_task_status(db_session, task, TaskStatus.RUNNING)
+    assert get_task(db_session, task.id) == task
+
+    running_task = mark_task_status(db_session, task, TaskStatus.RUNNING.value)
     assert running_task.started_at is not None
 
     done_task = update_output(db_session, running_task, "Hello zh")
@@ -135,19 +134,45 @@ def test_repository_sets_spec_status_metadata(db_session):
 
 
 def test_repository_sets_error_and_cancel_metadata(db_session):
-    task = Task(
+    task = create_task(
+        db_session,
         function_type="translate",
         input_text="Hello",
         params={"from": "en", "to": "zh"},
     )
-    db_session.add(task)
-    db_session.commit()
-    db_session.refresh(task)
 
-    failed_task = mark_task_status(db_session, task, TaskStatus.FAILED, error_message="boom")
+    failed_task = mark_task_status(db_session, task, TaskStatus.FAILED.value, error_message="boom")
     assert failed_task.error_message == "boom"
     assert failed_task.finished_at is not None
 
     cancelled_task = mark_task_status(db_session, failed_task, TaskStatus.CANCELLED)
     assert cancelled_task.finished_at is not None
     assert cancelled_task.cancelled_at is not None
+
+
+def test_list_tasks_filters_and_paginates(db_session):
+    first = create_task(
+        db_session,
+        function_type="translate",
+        input_text="Alpha source",
+        params={"from": "en", "to": "zh"},
+    )
+    second = create_task(
+        db_session,
+        function_type="summarize",
+        input_text="Beta source",
+        params={"maxPoints": 3},
+    )
+    third = create_task(
+        db_session,
+        function_type="translate",
+        input_text="Gamma source",
+        params={"from": "zh", "to": "en"},
+    )
+    update_output(db_session, third, "Needle output")
+    mark_task_status(db_session, second, "failed", error_message="boom")
+
+    assert list_tasks(db_session, "translate", None, "needle", 1, 10) == [third]
+    assert list_tasks(db_session, None, "failed", None, 1, 10) == [second]
+    assert list_tasks(db_session, None, None, None, 2, 1) == [second]
+    assert get_task(db_session, first.id) == first
