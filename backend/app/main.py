@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import functions
+from app.api.routes import functions, tasks
 
 app = FastAPI(title="AI Text Processing API")
 
@@ -14,6 +14,7 @@ app.add_middleware(
 )
 
 app.include_router(functions.router)
+app.include_router(tasks.router)
 
 
 @app.get("/health")
