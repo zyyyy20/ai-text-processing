@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import select
@@ -26,11 +27,18 @@ def get_task(db: Session, task_id: UUID | str) -> Task | None:
 
 
 def mark_task_status(
-    db: Session, task: Task, status: TaskStatus, error: str | None = None
+    db: Session, task: Task, status: TaskStatus, error_message: str | None = None
 ) -> Task:
+    now = datetime.now(timezone.utc)
     task.status = status.value
-    if error is not None:
-        task.error = error
+    if error_message is not None:
+        task.error_message = error_message
+    if status == TaskStatus.RUNNING and task.started_at is None:
+        task.started_at = now
+    if status in {TaskStatus.DONE, TaskStatus.FAILED, TaskStatus.CANCELLED}:
+        task.finished_at = now
+    if status == TaskStatus.CANCELLED:
+        task.cancelled_at = now
     db.add(task)
     db.commit()
     db.refresh(task)
@@ -40,7 +48,8 @@ def mark_task_status(
 def update_output(db: Session, task: Task, output_text: str) -> Task:
     task.output_text = output_text
     task.status = TaskStatus.DONE.value
-    task.error = None
+    task.error_message = None
+    task.finished_at = datetime.now(timezone.utc)
     db.add(task)
     db.commit()
     db.refresh(task)
