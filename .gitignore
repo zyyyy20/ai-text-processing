@@ -14,6 +14,7 @@ build/
 .vite/
 
 .superpowers/
+.worktrees/
 
 *.log
 *.sqlite3
