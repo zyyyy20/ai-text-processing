@@ -11,6 +11,7 @@ from app.services.deepseek_client import _extract_delta
 from app.services.prompts import build_messages
 from app.services.redis_events import format_sse, subscribe_events
 from app.workers.celery_app import celery_app
+from app.workers.tasks import _cancel_if_requested
 
 
 def test_translate_prompt_contains_language_direction():
@@ -125,3 +126,35 @@ def test_stream_endpoint_replays_terminal_done_event(db_session):
         assert response.text == 'event: task_done\ndata: {"status":"done","latencyMs":12}\n\n'
     finally:
         app.dependency_overrides.clear()
+
+
+class FakeWorkerRedis:
+    def __init__(self, cancel_value: str | None):
+        self.cancel_value = cancel_value
+        self.published: list[tuple[str, str]] = []
+
+    def get(self, key: str) -> str | None:
+        return self.cancel_value
+
+    def publish(self, channel: str, payload: str) -> None:
+        self.published.append((channel, payload))
+
+
+def test_cancel_if_requested_marks_task_cancelled_and_publishes_event(db_session):
+    task = create_task(
+        db_session,
+        function_type="translate",
+        input_text="Hello",
+        params={"from": "en", "to": "zh"},
+    )
+    redis_client = FakeWorkerRedis("1")
+
+    assert _cancel_if_requested(db_session, redis_client, str(task.id)) is True
+
+    db_session.refresh(task)
+    assert task.status == TaskStatus.CANCELLED.value
+    assert redis_client.published[0][0] == f"task:{task.id}:events"
+    assert json.loads(redis_client.published[0][1]) == {
+        "event": "task_cancelled",
+        "data": {"status": "cancelled"},
+    }

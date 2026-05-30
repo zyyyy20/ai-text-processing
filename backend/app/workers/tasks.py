@@ -25,11 +25,7 @@ async def _run_ai_task(task_id: str) -> None:
     started_at = datetime.now(timezone.utc)
 
     try:
-        if _is_cancel_requested(db, redis_client, task_id):
-            task = get_task(db, task_id)
-            if task is not None:
-                mark_task_status(db, task, TaskStatus.CANCELLED.value)
-            publish_event(redis_client, task_id, "task_cancelled", {"status": "cancelled"})
+        if _cancel_if_requested(db, redis_client, task_id):
             return
 
         task = get_task(db, task_id)
@@ -45,14 +41,13 @@ async def _run_ai_task(task_id: str) -> None:
         messages = build_messages(task.function_type, task.input_text, task.params)
 
         async for chunk in stream_chat(messages):
-            if redis_client.get(f"cancel:{task_id}") == "1":
-                task = get_task(db, task_id)
-                if task is not None:
-                    mark_task_status(db, task, TaskStatus.CANCELLED.value)
-                publish_event(redis_client, task_id, "task_cancelled", {"status": "cancelled"})
+            if _cancel_if_requested(db, redis_client, task_id):
                 return
             output_parts.append(chunk)
             publish_event(redis_client, task_id, "token", {"text": chunk})
+
+        if _cancel_if_requested(db, redis_client, task_id):
+            return
 
         task = get_task(db, task_id)
         if task is None:
@@ -79,3 +74,13 @@ def _is_cancel_requested(db, redis_client: redis.Redis, task_id: str) -> bool:
     db.expire_all()
     task = get_task(db, task_id)
     return task is not None and task.status == TaskStatus.CANCELLING.value
+
+
+def _cancel_if_requested(db, redis_client: redis.Redis, task_id: str) -> bool:
+    if not _is_cancel_requested(db, redis_client, task_id):
+        return False
+    task = get_task(db, task_id)
+    if task is not None:
+        mark_task_status(db, task, TaskStatus.CANCELLED.value)
+    publish_event(redis_client, task_id, "task_cancelled", {"status": "cancelled"})
+    return True

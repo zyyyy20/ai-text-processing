@@ -82,7 +82,6 @@ def cancel_task_endpoint(
 def stream_task_events(
     task_id: UUID,
     db: Annotated[Session, Depends(get_db)],
-    redis_client: Annotated[redis.Redis, Depends(get_redis)],
 ) -> StreamingResponse:
     task = get_task(db, task_id)
     if task is None:
@@ -112,8 +111,15 @@ def stream_task_events(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    def live_events():
+        redis_client = redis.Redis.from_url(settings.redis_url)
+        try:
+            yield from subscribe_events(redis_client, str(task_id))
+        finally:
+            redis_client.close()
+
     return StreamingResponse(
-        subscribe_events(redis_client, str(task_id)),
+        live_events(),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
