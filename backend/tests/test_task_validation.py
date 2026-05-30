@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import pytest
 from pydantic import ValidationError
 
@@ -121,7 +123,9 @@ def test_repository_sets_spec_status_metadata(db_session):
         params={"from": "en", "to": "zh"},
     )
 
+    assert isinstance(task.id, UUID)
     assert get_task(db_session, task.id) == task
+    assert get_task(db_session, str(task.id)) == task
 
     running_task = mark_task_status(db_session, task, TaskStatus.RUNNING.value)
     assert running_task.started_at is not None

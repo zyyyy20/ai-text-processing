@@ -22,7 +22,8 @@ def create_task(db: Session, function_type: str, input_text: str, params: dict) 
 
 
 def get_task(db: Session, task_id: UUID | str) -> Task | None:
-    return db.get(Task, str(task_id))
+    task_uuid = task_id if isinstance(task_id, UUID) else UUID(task_id)
+    return db.get(Task, task_uuid)
 
 
 def mark_task_status(

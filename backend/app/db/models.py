@@ -1,8 +1,8 @@
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, JSON, String, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import DateTime, JSON, String, Text, Uuid
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PostgresUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.schemas.tasks import TaskStatus
@@ -15,7 +15,11 @@ class Base(DeclarativeBase):
 class Task(Base):
     __tablename__ = "tasks"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[UUID] = mapped_column(
+        PostgresUUID(as_uuid=True).with_variant(Uuid(as_uuid=True), "sqlite"),
+        primary_key=True,
+        default=uuid4,
+    )
     function_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     input_text: Mapped[str] = mapped_column(Text, nullable=False)
     output_text: Mapped[str | None] = mapped_column(Text, nullable=True)
