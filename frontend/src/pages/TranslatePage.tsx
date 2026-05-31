@@ -47,10 +47,10 @@ export function TranslatePage({ source, target }: { source: "zh" | "en"; target:
   return (
     <section>
       <h1>{source === "zh" ? "中译英" : "英译中"}</h1>
-      <textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder="Paste text" />
+      <textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder="请输入或粘贴待翻译文本" />
       <div className="actions">
         <button onClick={submit} disabled={!input.trim()}>
-          Generate
+          开始生成
         </button>
       </div>
       <TaskStatusBar taskId={taskId} status={status} onCancel={stop} />

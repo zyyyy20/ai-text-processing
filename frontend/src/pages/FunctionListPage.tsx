@@ -12,7 +12,7 @@ export function FunctionListPage({ onOpen }: { onOpen: (view: string) => void })
 
   return (
     <section>
-      <h1>AI Text Processing</h1>
+      <h1>AI 文本处理</h1>
       {error && <p className="error">{error}</p>}
       <div className="function-grid">
         {items.map((item) => (

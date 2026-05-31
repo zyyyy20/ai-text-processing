@@ -48,9 +48,9 @@ export function SummarizePage() {
   return (
     <section>
       <h1>文本总结</h1>
-      <textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder="Paste long text" />
+      <textarea value={input} onChange={(event) => setInput(event.target.value)} placeholder="请输入或粘贴需要总结的长文本" />
       <label className="field">
-        Max points
+        要点数量
         <input
           type="number"
           min={1}
@@ -61,7 +61,7 @@ export function SummarizePage() {
       </label>
       <div className="actions">
         <button onClick={submit} disabled={!input.trim()}>
-          Generate
+          开始生成
         </button>
       </div>
       <TaskStatusBar taskId={taskId} status={status} onCancel={stop} />

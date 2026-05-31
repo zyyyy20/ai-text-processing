@@ -2,6 +2,20 @@ import { useEffect, useMemo, useState } from "react";
 import { getTasks } from "../api/client";
 import type { TaskRecord } from "../types";
 
+const functionTypeText: Record<string, string> = {
+  translate: "翻译",
+  summarize: "总结",
+};
+
+const statusText: Record<string, string> = {
+  pending: "排队中",
+  running: "处理中",
+  cancelling: "取消中",
+  done: "已完成",
+  failed: "失败",
+  cancelled: "已取消",
+};
+
 export function RecordsPage() {
   const [functionType, setFunctionType] = useState("");
   const [status, setStatus] = useState("");
@@ -29,20 +43,20 @@ export function RecordsPage() {
 
   return (
     <section>
-      <h1>Task Records</h1>
+      <h1>任务记录</h1>
       <div className="filters">
         <select value={functionType} onChange={(event) => setFunctionType(event.target.value)}>
-          <option value="">All functions</option>
-          <option value="translate">Translate</option>
-          <option value="summarize">Summarize</option>
+          <option value="">全部功能</option>
+          <option value="translate">翻译</option>
+          <option value="summarize">总结</option>
         </select>
         <select value={status} onChange={(event) => setStatus(event.target.value)}>
-          <option value="">All statuses</option>
-          <option value="done">Done</option>
-          <option value="failed">Failed</option>
-          <option value="cancelled">Cancelled</option>
+          <option value="">全部状态</option>
+          <option value="done">已完成</option>
+          <option value="failed">失败</option>
+          <option value="cancelled">已取消</option>
         </select>
-        <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="Keyword" />
+        <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="关键词" />
       </div>
       {error && <p className="error">{error}</p>}
       <div className="records-layout">
@@ -50,19 +64,19 @@ export function RecordsPage() {
           <thead>
             <tr>
               <th>ID</th>
-              <th>Type</th>
-              <th>Status</th>
-              <th>Latency</th>
-              <th>Created</th>
+              <th>类型</th>
+              <th>状态</th>
+              <th>耗时</th>
+              <th>创建时间</th>
             </tr>
           </thead>
           <tbody>
             {records.map((record) => (
               <tr key={record.id} onClick={() => setSelected(record)}>
                 <td>{record.id.slice(0, 8)}</td>
-                <td>{record.functionType}</td>
-                <td>{record.status}</td>
-                <td>{record.latencyMs ?? "-"}</td>
+                <td>{functionTypeText[record.functionType] ?? record.functionType}</td>
+                <td>{statusText[record.status] ?? record.status}</td>
+                <td>{record.latencyMs ? `${record.latencyMs} ms` : "-"}</td>
                 <td>{new Date(record.createdAt).toLocaleString()}</td>
               </tr>
             ))}
@@ -72,15 +86,15 @@ export function RecordsPage() {
           {selected ? (
             <>
               <h2>{selected.id}</h2>
-              <h3>Input</h3>
+              <h3>输入</h3>
               <pre>{selected.inputText}</pre>
-              <h3>Output</h3>
+              <h3>输出</h3>
               <pre>{selected.outputText}</pre>
-              <h3>Error</h3>
-              <pre>{selected.errorMessage ?? "none"}</pre>
+              <h3>错误</h3>
+              <pre>{selected.errorMessage ?? "无"}</pre>
             </>
           ) : (
-            <p>Select a task to inspect details.</p>
+            <p>选择一条任务记录查看详情。</p>
           )}
         </aside>
       </div>

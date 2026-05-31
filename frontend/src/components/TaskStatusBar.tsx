@@ -8,12 +8,22 @@ interface Props {
 
 export function TaskStatusBar({ taskId, status, onCancel }: Props) {
   const active = status === "pending" || status === "running" || status === "cancelling";
+  const statusText: Record<TaskStatus | "idle", string> = {
+    idle: "未开始",
+    pending: "排队中",
+    running: "处理中",
+    cancelling: "取消中",
+    done: "已完成",
+    failed: "失败",
+    cancelled: "已取消",
+  };
+
   return (
     <div className="status-bar">
-      <span>Task: {taskId ?? "none"}</span>
-      <span className={`status status-${status}`}>{status}</span>
+      <span>任务：{taskId ?? "暂无"}</span>
+      <span className={`status status-${status}`}>{statusText[status]}</span>
       <button disabled={!active || status === "cancelling"} onClick={onCancel}>
-        Stop
+        取消任务
       </button>
     </div>
   );

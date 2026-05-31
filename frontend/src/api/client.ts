@@ -4,7 +4,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000
 
 export async function getFunctions(): Promise<FunctionItem[]> {
   const response = await fetch(`${API_BASE_URL}/api/functions`);
-  if (!response.ok) throw new Error("Failed to load functions");
+  if (!response.ok) throw new Error("功能列表加载失败");
   const body = await response.json();
   return body.functions;
 }
@@ -31,7 +31,7 @@ export async function cancelTask(taskId: string): Promise<TaskRecord> {
 
 export async function getTasks(params: URLSearchParams): Promise<TaskRecord[]> {
   const response = await fetch(`${API_BASE_URL}/api/tasks?${params.toString()}`);
-  if (!response.ok) throw new Error("Failed to load records");
+  if (!response.ok) throw new Error("任务记录加载失败");
   return response.json();
 }
 
