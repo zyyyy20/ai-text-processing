@@ -37,6 +37,7 @@ def create_task(function_type: str, input_text: str, params: dict) -> str:
         f"{api_base_url()}/api/task",
         json={"functionType": function_type, "inputText": input_text, "params": params},
         timeout=10,
+        trust_env=False,
     )
     response.raise_for_status()
     return response.json()["taskId"]
@@ -44,7 +45,12 @@ def create_task(function_type: str, input_text: str, params: dict) -> str:
 
 def stream_task(task_id: str) -> None:
     try:
-        with httpx.stream("GET", f"{api_base_url()}/api/task/{task_id}/stream", timeout=None) as response:
+        with httpx.stream(
+            "GET",
+            f"{api_base_url()}/api/task/{task_id}/stream",
+            timeout=None,
+            trust_env=False,
+        ) as response:
             response.raise_for_status()
             for line in response.iter_lines():
                 if not line.startswith("data: "):
@@ -57,5 +63,5 @@ def stream_task(task_id: str) -> None:
                     click.echo()
                     return
     except KeyboardInterrupt:
-        httpx.delete(f"{api_base_url()}/api/task/{task_id}", timeout=5)
+        httpx.delete(f"{api_base_url()}/api/task/{task_id}", timeout=5, trust_env=False)
         click.echo("\nCancelled.", err=True)

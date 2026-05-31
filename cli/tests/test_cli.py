@@ -48,14 +48,15 @@ class FakeStreamResponse:
 def test_translate_streams_tokens(monkeypatch):
     posted: list[dict] = []
 
-    def fake_post(url, json, timeout):
-        posted.append({"url": url, "json": json, "timeout": timeout})
+    def fake_post(url, json, timeout, trust_env):
+        posted.append({"url": url, "json": json, "timeout": timeout, "trust_env": trust_env})
         return FakeCreateResponse()
 
-    def fake_stream(method, url, timeout):
+    def fake_stream(method, url, timeout, trust_env):
         assert method == "GET"
         assert url == "http://localhost:8000/api/task/task-1/stream"
         assert timeout is None
+        assert trust_env is False
         return FakeStreamResponse()
 
     monkeypatch.setattr(main.httpx, "post", fake_post)
@@ -77,5 +78,6 @@ def test_translate_streams_tokens(monkeypatch):
                 "params": {"from": "en", "to": "zh"},
             },
             "timeout": 10,
+            "trust_env": False,
         }
     ]
