@@ -1,31 +1,31 @@
-# AI Text Processing CLI Skill
+# AI 文本处理命令行 Skill
 
-Use this skill when an Agent needs to translate or summarize text through the local AI Text Processing backend.
+当 Agent 需要通过本地 AI 文本处理后端执行翻译或总结任务时，使用这个 skill。
 
-## Requirements
+## 使用前提
 
-- Backend API is running.
-- `AI_APP_API_BASE_URL` points to the API, default `http://localhost:8000`.
-- CLI package is installed with `pip install -e cli`.
+- 后端 API 已经启动。
+- `AI_APP_API_BASE_URL` 指向 API 地址，默认值为 `http://localhost:8000`。
+- 命令行工具已经安装：`pip install -e cli`。
 
-## Translate
+## 翻译
 
 ```bash
 ai-app translate --text "Hello" --from en --to zh
 ```
 
-Use `--from zh --to en` for Chinese-to-English translation.
+如果需要中译英，使用 `--from zh --to en`。
 
-## Summarize
+## 总结
 
 ```bash
 ai-app summarize --text "Long text..." --max-points 3
 ```
 
-## Cancellation
+## 取消任务
 
-If generation is running too long, interrupt the CLI with `Ctrl+C`. The CLI sends `DELETE /api/task/{taskId}` to request backend cancellation.
+如果生成时间过长，可以在命令行中按 `Ctrl+C` 中断。CLI 会向后端发送 `DELETE /api/task/{taskId}`，请求取消正在运行的任务。
 
-## Output
+## 输出
 
-The command streams model output to stdout. Failed tasks print an API or stream error.
+命令会把模型输出以流式方式打印到标准输出。任务失败时，会打印 API 错误或流式连接错误。

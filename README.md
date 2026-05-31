@@ -1,37 +1,37 @@
-# AI Text Processing App
+# AI 文本处理应用
 
-AI Text Processing App provides Chinese-to-English translation, English-to-Chinese translation, and text summarization with real DeepSeek streaming calls.
+这是一个基于 DeepSeek 的 AI 文本处理应用，支持中译英、英译中和文本总结。应用通过后端调用真实 DeepSeek 流式接口，并在前端实时展示生成结果。
 
-## Stack
+## 技术栈
 
 - React + TypeScript + Vite
 - FastAPI
 - PostgreSQL
 - Redis
 - Celery
-- DeepSeek OpenAI-compatible API
-- Python click CLI
+- DeepSeek OpenAI 兼容接口
+- Python click 命令行工具
 
-## Run Locally
+## 本地运行
 
 ```bash
 cp .env.example .env
-# Fill DEEPSEEK_API_KEY in .env
+# 在 .env 中填写 DEEPSEEK_API_KEY
 docker compose up --build
 ```
 
-If your Docker installation exposes Compose as the standalone command, use:
+如果你的 Docker 环境使用独立的 Compose 命令，请改用：
 
 ```bash
 docker-compose up --build
 ```
 
-Open:
+启动后访问：
 
-- Web: http://localhost:5173
-- API: http://localhost:8000
+- 前端：http://localhost:5173
+- API：http://localhost:8000
 
-## CLI
+## 命令行工具
 
 ```bash
 pip install -e cli
@@ -39,8 +39,8 @@ ai-app translate --text "Hello" --from en --to zh
 ai-app summarize --text "Long text..." --max-points 3
 ```
 
-## Docs
+## 文档
 
-- Product design: `docs/superpowers/specs/2026-05-30-ai-text-processing-product-design.md`
-- API reference: `docs/api.md`
-- Agent skill: `skill.md`
+- 产品设计：`docs/superpowers/specs/2026-05-30-ai-text-processing-product-design.md`
+- API 说明：`docs/api.md`
+- Agent Skill：`skill.md`

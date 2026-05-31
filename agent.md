@@ -1,11 +1,11 @@
-# Agent Collaboration Notes
+# Agent 协作说明
 
-The AI Agent acts as a pair developer for this project. It maintains the spec, implementation plan, code changes, test verification, and meaningful Git commits.
+本项目中的 AI Agent 作为结对开发者参与协作，负责维护需求设计、实现计划、代码变更、测试验证和有意义的 Git 提交记录。
 
-The Agent should:
+Agent 应遵循以下原则：
 
-- Follow the product design in `docs/superpowers/specs/2026-05-30-ai-text-processing-product-design.md`.
-- Prefer small, reviewable commits.
-- Run relevant tests before claiming a milestone is complete.
-- Keep CLI and web behavior aligned with the backend API.
-- Record implementation decisions in docs when they affect reviewers.
+- 遵循 `docs/superpowers/specs/2026-05-30-ai-text-processing-product-design.md` 中的产品设计。
+- 优先提交小而清晰、便于评审的改动。
+- 在声明某个里程碑完成前，先运行相关测试或验证命令。
+- 保持命令行工具、前端页面和后端 API 的行为一致。
+- 当实现决策会影响评审或运行方式时，在文档中记录清楚。
