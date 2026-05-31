@@ -42,7 +42,7 @@ docker-compose up --build
 ## 命令行工具
 
 ```bash
-pip install -e cli
+py -3.11 -m pip install -e cli
 ai-app translate --text "Hello" --from en --to zh
 ai-app summarize --text "Long text..." --max-points 3
 ```
