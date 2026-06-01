@@ -46,7 +46,7 @@ async def _run_ai_task(task_id: str) -> None:
             if _cancel_if_requested(db, redis_client, task_id):
                 return
             output_parts.append(chunk)
-            # DeepSeek 每返回一段 token，就立即发布到 Redis；API stream 接口会转成 SSE 给前端。
+            # DeepSeek 每返回一段 token，就立即写入 Redis Stream；API stream 接口会转成 SSE 给前端。
             publish_event(redis_client, task_id, "token", {"text": chunk})
 
         if _cancel_if_requested(db, redis_client, task_id):

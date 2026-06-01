@@ -1,14 +1,18 @@
 import json
 from collections.abc import Iterator
+from typing import Any
 
 import redis
 
 
 TERMINAL_EVENTS = {"task_done", "task_failed", "task_cancelled"}
+STREAM_MAXLEN = 1000
+STREAM_BLOCK_MS = 30000
+STREAM_COUNT = 10
 
 
 def event_channel(task_id: str) -> str:
-    """每个任务使用独立频道，避免多个任务的 token 事件串到一起。"""
+    """每个任务使用独立 Redis Stream，避免多个任务的 token 事件串到一起。"""
     return f"task:{task_id}:events"
 
 
@@ -22,35 +26,56 @@ def format_sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {compact}\n\n"
 
 
+def _decode_redis_value(value: Any) -> Any:
+    if isinstance(value, bytes):
+        return value.decode("utf-8")
+    return value
+
+
 def publish_event(redis_client: redis.Redis, task_id: str, event: str, data: dict) -> None:
-    """worker 调用本函数发布事件，API 的 stream 接口会订阅并转发给客户端。"""
-    redis_client.publish(
+    """worker 调用本函数写入事件，API 的 stream 接口会按需补读并转发给客户端。
+
+    这里使用 Redis Streams，而不是 Pub/Sub：
+    - Pub/Sub 只广播给当前在线订阅者，前端晚连会丢 token；
+    - Streams 会短暂保存事件，SSE 连接从 `0-0` 开始读即可补齐已产生的事件。
+    """
+    redis_client.xadd(
         event_channel(task_id),
-        json.dumps({"event": event, "data": data}, ensure_ascii=False),
+        {"payload": json.dumps({"event": event, "data": data}, ensure_ascii=False)},
+        maxlen=STREAM_MAXLEN,
+        approximate=True,
     )
 
 
 def subscribe_events(redis_client: redis.Redis, task_id: str) -> Iterator[str]:
-    """订阅某个任务的 Redis 频道，并持续产出 SSE 字符串。
+    """读取某个任务的 Redis Stream，并持续产出 SSE 字符串。
 
-    这个生成器被 FastAPI StreamingResponse 消费：
-    Redis Pub/Sub 收到一条 message，就 yield 一条 SSE；
-    收到终态事件后 break，客户端连接自然结束。
+    FastAPI StreamingResponse 会消费这个生成器：
+    1. 先从 `0-0` 开始读取，补发本任务已经写入 Stream 的历史事件；
+    2. 读到最新 ID 后继续阻塞等待新事件；
+    3. 收到 done/failed/cancelled 终态事件后结束，客户端连接自然关闭。
     """
-    pubsub = redis_client.pubsub()
-    pubsub.subscribe(event_channel(task_id))
-    try:
-        for message in pubsub.listen():
-            # Redis 订阅时会先收到 subscribe 等控制消息，只有 message 才是 worker 发来的业务事件。
-            if message["type"] != "message":
-                continue
-            raw_data = message["data"]
-            if isinstance(raw_data, bytes):
-                raw_data = raw_data.decode("utf-8")
-            payload = json.loads(raw_data)
-            yield format_sse(payload["event"], payload["data"])
-            # done/failed/cancelled 之后不会再有 token，及时关闭 Pub/Sub 和 SSE 连接。
-            if payload["event"] in TERMINAL_EVENTS:
-                break
-    finally:
-        pubsub.close()
+    stream_name = event_channel(task_id)
+    last_id: str = "0-0"
+
+    while True:
+        messages = redis_client.xread(
+            {stream_name: last_id},
+            block=STREAM_BLOCK_MS,
+            count=STREAM_COUNT,
+        )
+        if not messages:
+            continue
+
+        for _stream, entries in messages:
+            for message_id, fields in entries:
+                last_id = _decode_redis_value(message_id)
+                raw_data = fields.get("payload") or fields.get(b"payload")
+                if raw_data is None:
+                    continue
+
+                payload = json.loads(_decode_redis_value(raw_data))
+                yield format_sse(payload["event"], payload["data"])
+
+                if payload["event"] in TERMINAL_EVENTS:
+                    return

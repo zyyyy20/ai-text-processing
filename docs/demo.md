@@ -40,7 +40,7 @@ Hello world, this is a streaming translation demo.
 - 前端创建任务。
 - 后端投递 Celery worker。
 - worker 调用 DeepSeek。
-- 前端通过 SSE 接收流式 token。
+- worker 把 token 写入 Redis Streams，后端 SSE 接口可从头补读并实时转发给前端。
 
 ## 4. 演示文本总结和取消任务
 

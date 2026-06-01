@@ -40,59 +40,69 @@ def test_sse_format_uses_event_and_json_data():
     assert event == 'event: token\ndata: {"text":"Hi"}\n\n'
 
 
-class FakePubSub:
-    def __init__(self, messages: Iterable[dict]):
-        self.messages = list(messages)
-        self.subscribed_to: str | None = None
-        self.closed = False
-
-    def subscribe(self, channel: str) -> None:
-        self.subscribed_to = channel
-
-    def listen(self):
-        yield from self.messages
-
-    def close(self) -> None:
-        self.closed = True
-
-
 class FakeRedis:
-    def __init__(self, messages: Iterable[dict]):
-        self.pubsub_instance = FakePubSub(messages)
+    def __init__(self, messages: Iterable[tuple[str | bytes, dict]]):
+        self.messages = list(messages)
+        self.xread_calls: list[dict] = []
         self.closed = False
 
-    def pubsub(self) -> FakePubSub:
-        return self.pubsub_instance
+    def xread(self, streams: dict, block: int, count: int):
+        self.xread_calls.append({"streams": streams, "block": block, "count": count})
+        if not self.messages:
+            return []
+        message_id, fields = self.messages.pop(0)
+        stream_name = next(iter(streams.keys()))
+        return [(stream_name, [(message_id, fields)])]
 
     def close(self) -> None:
         self.closed = True
 
 
-def redis_message(event: str, data: dict) -> dict:
-    return {
-        "type": "message",
-        "data": json.dumps({"event": event, "data": data}, ensure_ascii=False),
-    }
+def redis_stream_entry(message_id: str, event: str, data: dict) -> tuple[str, dict]:
+    return (
+        message_id,
+        {"payload": json.dumps({"event": event, "data": data}, ensure_ascii=False)},
+    )
 
 
-def test_subscribe_events_formats_messages_and_stops_on_terminal_event():
+def test_subscribe_events_replays_stream_entries_and_stops_on_terminal_event():
     redis_client = FakeRedis(
         [
-            {"type": "subscribe", "data": 1},
-            redis_message("token", {"text": "A"}),
-            redis_message("task_done", {"status": "done"}),
-            redis_message("token", {"text": "B"}),
+            redis_stream_entry("1-0", "token", {"text": "A"}),
+            redis_stream_entry("2-0", "task_done", {"status": "done"}),
+            redis_stream_entry("3-0", "token", {"text": "B"}),
         ]
     )
 
     events = list(subscribe_events(redis_client, "task-1"))
 
-    assert redis_client.pubsub_instance.subscribed_to == "task:task-1:events"
+    assert redis_client.xread_calls == [
+        {"streams": {"task:task-1:events": "0-0"}, "block": 30000, "count": 10},
+        {"streams": {"task:task-1:events": "1-0"}, "block": 30000, "count": 10},
+    ]
     assert events == [
         'event: token\ndata: {"text":"A"}\n\n',
         'event: task_done\ndata: {"status":"done"}\n\n',
     ]
-    assert redis_client.pubsub_instance.closed is True
+
+
+def test_subscribe_events_handles_byte_payloads_from_redis_stream():
+    redis_client = FakeRedis(
+        [
+            (
+                b"1-0",
+                {
+                    b"payload": json.dumps(
+                        {"event": "task_cancelled", "data": {"status": "cancelled"}}
+                    ).encode()
+                },
+            )
+        ]
+    )
+
+    events = list(subscribe_events(redis_client, "task-1"))
+
+    assert events == ['event: task_cancelled\ndata: {"status":"cancelled"}\n\n']
 
 
 def test_celery_app_includes_worker_task_module():
@@ -140,13 +150,13 @@ def test_stream_endpoint_replays_terminal_done_event(db_session):
 class FakeWorkerRedis:
     def __init__(self, cancel_value: str | None):
         self.cancel_value = cancel_value
-        self.published: list[tuple[str, str]] = []
+        self.stream_entries: list[tuple[str, dict, int, bool]] = []
 
     def get(self, key: str) -> str | None:
         return self.cancel_value
 
-    def publish(self, channel: str, payload: str) -> None:
-        self.published.append((channel, payload))
+    def xadd(self, name: str, fields: dict, maxlen: int, approximate: bool) -> None:
+        self.stream_entries.append((name, fields, maxlen, approximate))
 
 
 def test_cancel_if_requested_marks_task_cancelled_and_publishes_event(db_session):
@@ -162,11 +172,12 @@ def test_cancel_if_requested_marks_task_cancelled_and_publishes_event(db_session
 
     db_session.refresh(task)
     assert task.status == TaskStatus.CANCELLED.value
-    assert redis_client.published[0][0] == f"task:{task.id}:events"
-    assert json.loads(redis_client.published[0][1]) == {
+    assert redis_client.stream_entries[0][0] == f"task:{task.id}:events"
+    assert json.loads(redis_client.stream_entries[0][1]["payload"]) == {
         "event": "task_cancelled",
         "data": {"status": "cancelled"},
     }
+    assert redis_client.stream_entries[0][2:] == (1000, True)
 
 
 def test_worker_honors_cancel_after_stream_exhaustion(monkeypatch, tmp_path):
@@ -216,8 +227,14 @@ def test_worker_honors_cancel_after_stream_exhaustion(monkeypatch, tmp_path):
         verify_task = verify_db.get(type(task), task.id)
         assert verify_task.status == TaskStatus.CANCELLED.value
         assert verify_task.output_text == ""
-        assert any("task_cancelled" in payload for _channel, payload in redis_client.published)
-        assert not any("task_done" in payload for _channel, payload in redis_client.published)
+        assert any(
+            "task_cancelled" in fields["payload"]
+            for _stream, fields, _maxlen, _approximate in redis_client.stream_entries
+        )
+        assert not any(
+            "task_done" in fields["payload"]
+            for _stream, fields, _maxlen, _approximate in redis_client.stream_entries
+        )
         assert redis_client.closed is True
     finally:
         verify_db.close()
@@ -231,7 +248,7 @@ def test_live_stream_endpoint_owns_and_closes_redis_client(monkeypatch, db_sessi
         input_text="Hello",
         params={"from": "en", "to": "zh"},
     )
-    redis_client = FakeRedis([redis_message("task_cancelled", {"status": "cancelled"})])
+    redis_client = FakeRedis([redis_stream_entry("1-0", "task_cancelled", {"status": "cancelled"})])
 
     class RedisFactory:
         @classmethod

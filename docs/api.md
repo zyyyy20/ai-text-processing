@@ -59,6 +59,8 @@
 
 订阅任务的 SSE 流式事件。前端和 CLI 使用该接口实时接收模型 token、任务完成、失败或取消事件。
 
+后端事件链路使用 Redis Streams：worker 会把每个任务的事件写入 `task:{taskId}:events`，SSE 接口从 `0-0` 开始读取该 Stream，先补发已产生的事件，再阻塞等待新事件。这样可以避免传统 Pub/Sub 在“前端还没连上、worker 已经开始发布”时丢失 token。任务已结束时，接口会用数据库里的终态信息兜底返回 `task_done`、`task_failed` 或 `task_cancelled`。
+
 可能的事件：
 
 - `task_started`：任务开始执行。

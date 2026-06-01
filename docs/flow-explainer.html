@@ -332,7 +332,7 @@
           <article class="node">
             <span class="badge b-amber">队列/事件</span>
             <strong>Redis</strong>
-            <span>承载 Celery 队列、Pub/Sub 事件和取消标记。</span>
+            <span>承载 Celery 队列、Redis Streams 事件和取消标记。</span>
           </article>
           <article class="node">
             <span class="badge b-green">后厨</span>
@@ -394,7 +394,7 @@
             <div class="num">5</div>
             <div class="role">Token 实时传送</div>
             <div class="text">
-              DeepSeek 每返回一段 token，worker 就发布到 Redis Pub/Sub。API 的 SSE 连接订阅这些事件，再推送给前端。
+              DeepSeek 每返回一段 token，worker 就写入该任务专属的 Redis Stream。API 的 SSE 连接从 <code>0-0</code> 补读事件，再继续等待新 token 并推送给前端。
               <div class="moving">
                 <div class="token">Hello</div>
                 <div class="token">, world</div>
@@ -420,11 +420,11 @@
           <div class="arrow">→</div>
           <div class="box"><strong>API</strong><br />写 DB<br />投递队列</div>
           <div class="arrow">→</div>
-          <div class="box"><strong>Redis</strong><br />任务队列<br />事件通道</div>
+          <div class="box"><strong>Redis</strong><br />任务队列<br />事件流</div>
           <div class="arrow">→</div>
-          <div class="box"><strong>Worker</strong><br />调用 DeepSeek<br />发布 token</div>
+          <div class="box"><strong>Worker</strong><br />调用 DeepSeek<br />写入 token</div>
           <div class="arrow">→</div>
-          <div class="box"><strong>API SSE</strong><br />订阅 Redis<br />转发事件</div>
+          <div class="box"><strong>API SSE</strong><br />读取 Stream<br />转发事件</div>
           <div class="arrow">→</div>
           <div class="box"><strong>Frontend</strong><br />实时显示<br />完成归档</div>
         </div>
@@ -478,7 +478,7 @@
             <h3>事件驱动处理</h3>
             <p>
               Stripe Webhook 文档强调通过异步事件通知应用处理后续业务。本项目同样把“任务状态变化”和“token
-              产生”视为事件，通过 Redis Pub/Sub 连接 worker 与 SSE。
+              产生”视为事件，通过 Redis Streams 连接 worker 与 SSE，并支持晚连接补读。
             </p>
             <a href="https://docs.stripe.com/webhooks">Stripe Webhooks</a>
           </article>

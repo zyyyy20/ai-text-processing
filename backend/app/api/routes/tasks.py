@@ -94,14 +94,14 @@ def stream_task_events(
     全链路位置：
     1. 前端/CLI 创建任务后拿到 task_id。
     2. 前端/CLI 立即请求本接口，保持一个长连接。
-    3. worker 调用 DeepSeek 时把 token、完成、失败、取消事件发布到 Redis。
-    4. 本接口订阅该任务对应的 Redis Pub/Sub channel，并把事件转成浏览器可识别的 SSE。
+    3. worker 调用 DeepSeek 时把 token、完成、失败、取消事件写入 Redis Stream。
+    4. 本接口从该任务对应的 Redis Stream 补读事件，并把事件转成浏览器可识别的 SSE。
     """
     task = get_task(db, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
 
-    # 如果浏览器/CLI 订阅时任务已经结束，Redis 里可能不会再有新事件。
+    # 如果浏览器/CLI 连接时任务已经结束，数据库是最可靠的终态来源。
     # 因此这里直接根据数据库终态补发一个 SSE 终态事件，避免客户端一直等待。
     if task.status in {
         TaskStatus.DONE.value,
@@ -131,7 +131,7 @@ def stream_task_events(
         )
 
     def live_events():
-        """任务仍在运行时，从 Redis Pub/Sub 转发实时 SSE 事件。"""
+        """任务仍在运行时，从 Redis Stream 补读并转发实时 SSE 事件。"""
         # 不能复用 Depends 注入的请求级 Redis 连接：
         # StreamingResponse 会在函数返回后继续迭代生成器，连接生命周期必须由生成器自己管理。
         redis_client = redis.Redis.from_url(settings.redis_url)
