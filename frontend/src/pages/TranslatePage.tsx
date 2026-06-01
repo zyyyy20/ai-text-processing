@@ -18,6 +18,8 @@ export function TranslatePage({ source, target }: { source: "zh" | "en"; target:
     const created = await createTask("translate", input, { from: source, to: target });
     setTaskId(created.taskId);
     setStatus("pending");
+    // 创建任务只返回 taskId；真正的模型输出通过 SSE 流实时返回。
+    // token 事件用于追加结果，终态事件用于更新状态并关闭连接。
     const stream = openTaskStream(created.taskId, (event) => {
       const data = JSON.parse(event.data);
       if (event.type === "token") setOutput((current) => current + data.text);

@@ -33,10 +33,12 @@ async def _run_ai_task(task_id: str) -> None:
             return
         if task.status == TaskStatus.CANCELLING.value:
             mark_task_status(db, task, TaskStatus.CANCELLED.value)
+            # 如果任务在 worker 开始前就被取消，也要发布终态事件，让已连接的 SSE 客户端停止等待。
             publish_event(redis_client, task_id, "task_cancelled", {"status": "cancelled"})
             return
 
         mark_task_status(db, task, TaskStatus.RUNNING.value)
+        # 通知 SSE 客户端：任务已经从 pending 进入 running，前端状态条会随之更新。
         publish_event(redis_client, task_id, "task_started", {"taskId": task_id, "status": "running"})
         messages = build_messages(task.function_type, task.input_text, task.params)
 
@@ -44,6 +46,7 @@ async def _run_ai_task(task_id: str) -> None:
             if _cancel_if_requested(db, redis_client, task_id):
                 return
             output_parts.append(chunk)
+            # DeepSeek 每返回一段 token，就立即发布到 Redis；API stream 接口会转成 SSE 给前端。
             publish_event(redis_client, task_id, "token", {"text": chunk})
 
         if _cancel_if_requested(db, redis_client, task_id):
@@ -57,11 +60,13 @@ async def _run_ai_task(task_id: str) -> None:
         task.latency_ms = int((datetime.now(timezone.utc) - started_at).total_seconds() * 1000)
         db.commit()
         mark_task_status(db, task, TaskStatus.DONE.value)
+        # 终态事件会让 subscribe_events 退出循环，前端收到后关闭 EventSource。
         publish_event(redis_client, task_id, "task_done", {"status": "done", "latencyMs": task.latency_ms})
     except Exception as exc:
         task = get_task(db, task_id)
         if task is not None:
             mark_task_status(db, task, TaskStatus.FAILED.value, str(exc))
+        # 失败也走同一条 SSE 链路，前端会展示 error 并关闭连接。
         publish_event(redis_client, task_id, "task_failed", {"status": "failed", "error": str(exc)})
     finally:
         redis_client.close()
@@ -82,5 +87,6 @@ def _cancel_if_requested(db, redis_client: redis.Redis, task_id: str) -> bool:
     task = get_task(db, task_id)
     if task is not None:
         mark_task_status(db, task, TaskStatus.CANCELLED.value)
+    # 取消是终态事件，stream 接口收到后会结束 SSE 响应。
     publish_event(redis_client, task_id, "task_cancelled", {"status": "cancelled"})
     return True
