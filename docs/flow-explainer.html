@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>中译英任务完整流程说明</title>
+    <style>
+      :root {
+        --ink: #172033;
+        --muted: #667085;
+        --line: #d9dee8;
+        --paper: #ffffff;
+        --bg: #f5f7fb;
+        --blue: #2563eb;
+        --green: #16a34a;
+        --amber: #d97706;
+        --red: #dc2626;
+        --violet: #7c3aed;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family:
+          Inter, "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, BlinkMacSystemFont,
+          "Segoe UI", sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+        line-height: 1.65;
+      }
+
+      .hero {
+        min-height: 82vh;
+        display: grid;
+        align-items: center;
+        padding: 64px min(7vw, 88px);
+        color: white;
+        background:
+          linear-gradient(90deg, rgba(12, 18, 32, 0.88), rgba(12, 18, 32, 0.52)),
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 800'%3E%3Crect width='1200' height='800' fill='%23202a44'/%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='.18' stroke-width='3'%3E%3Cpath d='M120 170h250v110H120zM500 120h260v140H500zM860 210h220v120H860zM180 460h280v130H180zM620 430h300v160H620z'/%3E%3Cpath d='M370 225c60 0 70-35 130-35M760 190c70 0 60 80 100 80M460 525c70 0 90-20 160-20'/%3E%3C/g%3E%3Cg fill='%23ffffff' fill-opacity='.24'%3E%3Ccircle cx='372' cy='225' r='7'/%3E%3Ccircle cx='502' cy='190' r='7'/%3E%3Ccircle cx='762' cy='190' r='7'/%3E%3Ccircle cx='862' cy='270' r='7'/%3E%3Ccircle cx='462' cy='525' r='7'/%3E%3Ccircle cx='620' cy='505' r='7'/%3E%3C/g%3E%3C/svg%3E");
+        background-size: cover;
+        background-position: center;
+      }
+
+      .hero h1 {
+        max-width: 860px;
+        margin: 0 0 18px;
+        font-size: clamp(42px, 6vw, 82px);
+        line-height: 1.04;
+      }
+
+      .hero p {
+        max-width: 760px;
+        margin: 0;
+        font-size: clamp(18px, 2vw, 24px);
+        color: #dbe7ff;
+      }
+
+      .page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 42px 24px 84px;
+      }
+
+      section {
+        margin: 54px 0;
+      }
+
+      h2 {
+        margin: 0 0 18px;
+        font-size: 32px;
+      }
+
+      h3 {
+        margin: 0 0 8px;
+        font-size: 19px;
+      }
+
+      .lead {
+        max-width: 850px;
+        color: var(--muted);
+        font-size: 18px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(140px, 1fr));
+        gap: 14px;
+        margin-top: 26px;
+      }
+
+      .node {
+        min-height: 150px;
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+        position: relative;
+        box-shadow: 0 8px 24px rgba(16, 24, 40, 0.06);
+      }
+
+      .node strong {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 18px;
+      }
+
+      .node span {
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        height: 24px;
+        padding: 0 9px;
+        margin-bottom: 10px;
+        border-radius: 999px;
+        color: white;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .b-blue {
+        background: var(--blue);
+      }
+
+      .b-green {
+        background: var(--green);
+      }
+
+      .b-amber {
+        background: var(--amber);
+      }
+
+      .b-violet {
+        background: var(--violet);
+      }
+
+      .b-red {
+        background: var(--red);
+      }
+
+      .pipeline {
+        display: grid;
+        gap: 12px;
+        margin-top: 28px;
+      }
+
+      .step {
+        display: grid;
+        grid-template-columns: 70px 170px 1fr;
+        gap: 18px;
+        align-items: start;
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+
+      .num {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        color: white;
+        background: var(--blue);
+        font-weight: 800;
+      }
+
+      .role {
+        font-weight: 800;
+      }
+
+      code,
+      pre {
+        font-family: "JetBrains Mono", Consolas, monospace;
+      }
+
+      pre {
+        margin: 14px 0 0;
+        padding: 14px;
+        overflow: auto;
+        border-radius: 8px;
+        background: #101828;
+        color: #e5e7eb;
+      }
+
+      .lane {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 8px;
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+        overflow: auto;
+      }
+
+      .lane .box {
+        min-width: 142px;
+        min-height: 94px;
+        padding: 12px;
+        border: 1px solid #cdd5e1;
+        border-radius: 8px;
+        background: #f8fafc;
+      }
+
+      .arrow {
+        display: grid;
+        align-items: center;
+        justify-items: center;
+        color: var(--blue);
+        font-weight: 900;
+        font-size: 24px;
+      }
+
+      .moving {
+        position: relative;
+        height: 54px;
+        margin: 26px 0 8px;
+        border-radius: 999px;
+        background: #e6eefc;
+        overflow: hidden;
+      }
+
+      .token {
+        position: absolute;
+        top: 9px;
+        left: -120px;
+        height: 36px;
+        min-width: 100px;
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        color: white;
+        background: var(--green);
+        font-weight: 800;
+        animation: travel 7s linear infinite;
+      }
+
+      .token:nth-child(2) {
+        animation-delay: 1.8s;
+        background: var(--blue);
+      }
+
+      .token:nth-child(3) {
+        animation-delay: 3.6s;
+        background: var(--violet);
+      }
+
+      @keyframes travel {
+        from {
+          transform: translateX(0);
+        }
+        to {
+          transform: translateX(calc(100vw + 260px));
+        }
+      }
+
+      .compare {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+      }
+
+      .panel {
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--paper);
+      }
+
+      .panel ul {
+        padding-left: 22px;
+      }
+
+      .refs a {
+        color: var(--blue);
+      }
+
+      @media (max-width: 900px) {
+        .grid,
+        .compare {
+          grid-template-columns: 1fr;
+        }
+
+        .step {
+          grid-template-columns: 48px 1fr;
+        }
+
+        .step .text {
+          grid-column: 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <h1>一次“中译英”任务，是怎样穿过整个系统的？</h1>
+        <p>
+          把它想成一家智能翻译工厂：前台登记订单，调度中心排队，后厨调用 DeepSeek
+          逐字产出，传送带把结果实时送回用户，档案室保存每一次任务记录。
+        </p>
+      </div>
+    </header>
+
+    <main class="page">
+      <section>
+        <h2>五个组件，各司其职</h2>
+        <p class="lead">
+          这个设计参考了常见的异步任务系统：HTTP API 负责快速响应，任务队列负责解耦，worker
+          负责耗时执行，SSE 负责把实时事件推送回浏览器。
+        </p>
+        <div class="grid">
+          <article class="node">
+            <span class="badge b-blue">用户界面</span>
+            <strong>Frontend</strong>
+            <span>收集输入、展示状态、通过 SSE 实时拼接输出。</span>
+          </article>
+          <article class="node">
+            <span class="badge b-violet">业务入口</span>
+            <strong>FastAPI API</strong>
+            <span>创建任务、查询记录、取消任务、转发 SSE。</span>
+          </article>
+          <article class="node">
+            <span class="badge b-amber">队列/事件</span>
+            <strong>Redis</strong>
+            <span>承载 Celery 队列、Pub/Sub 事件和取消标记。</span>
+          </article>
+          <article class="node">
+            <span class="badge b-green">后厨</span>
+            <strong>Celery Worker</strong>
+            <span>真正调用 DeepSeek，流式处理 token。</span>
+          </article>
+          <article class="node">
+            <span class="badge b-red">档案室</span>
+            <strong>PostgreSQL</strong>
+            <span>保存任务输入、输出、状态、耗时和错误信息。</span>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>主流程：从“你好，世界”到 “Hello, world”</h2>
+        <div class="pipeline">
+          <div class="step">
+            <div class="num">1</div>
+            <div class="role">前端提交</div>
+            <div class="text">
+              用户在中译英页面输入中文，点击“开始生成”。前端发送
+              <code>POST /api/task</code>。
+              <pre>{
+  "functionType": "translate",
+  "inputText": "你好，世界",
+  "params": { "from": "zh", "to": "en" }
+}</pre>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="num">2</div>
+            <div class="role">API 登记订单</div>
+            <div class="text">
+              FastAPI 写入 PostgreSQL，生成 <code>taskId</code>，状态为
+              <code>pending</code>，随后把任务 ID 投递到 Celery 队列。
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="num">3</div>
+            <div class="role">前端订阅进度</div>
+            <div class="text">
+              前端拿到 <code>taskId</code> 后，立即打开
+              <code>GET /api/task/{taskId}/stream</code>，等待 SSE 事件。
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="num">4</div>
+            <div class="role">Worker 开始加工</div>
+            <div class="text">
+              Celery worker 从 Redis 队列取出任务，把状态改为 <code>running</code>，构造“中文翻译为自然英文”的 prompt，并调用 DeepSeek 流式接口。
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="num">5</div>
+            <div class="role">Token 实时传送</div>
+            <div class="text">
+              DeepSeek 每返回一段 token，worker 就发布到 Redis Pub/Sub。API 的 SSE 连接订阅这些事件，再推送给前端。
+              <div class="moving">
+                <div class="token">Hello</div>
+                <div class="token">, world</div>
+                <div class="token">.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="step">
+            <div class="num">6</div>
+            <div class="role">归档完成</div>
+            <div class="text">
+              worker 拼接完整输出，更新 PostgreSQL 中的 <code>outputText</code>、<code>latencyMs</code> 和 <code>done</code> 状态。前端收到 <code>task_done</code> 后关闭 SSE。
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>组件交互泳道图</h2>
+        <div class="lane" aria-label="组件交互流程">
+          <div class="box"><strong>Frontend</strong><br />提交文本<br />打开 SSE</div>
+          <div class="arrow">→</div>
+          <div class="box"><strong>API</strong><br />写 DB<br />投递队列</div>
+          <div class="arrow">→</div>
+          <div class="box"><strong>Redis</strong><br />任务队列<br />事件通道</div>
+          <div class="arrow">→</div>
+          <div class="box"><strong>Worker</strong><br />调用 DeepSeek<br />发布 token</div>
+          <div class="arrow">→</div>
+          <div class="box"><strong>API SSE</strong><br />订阅 Redis<br />转发事件</div>
+          <div class="arrow">→</div>
+          <div class="box"><strong>Frontend</strong><br />实时显示<br />完成归档</div>
+        </div>
+      </section>
+
+      <section>
+        <h2>取消任务：为什么能停下来？</h2>
+        <div class="compare">
+          <article class="panel">
+            <h3>用户动作</h3>
+            <ul>
+              <li>前端点击“取消任务”。</li>
+              <li>API 接收 <code>DELETE /api/task/{taskId}</code>。</li>
+              <li>数据库状态改为 <code>cancelling</code>。</li>
+              <li>Redis 写入 <code>cancel:{taskId}=1</code>。</li>
+            </ul>
+          </article>
+          <article class="panel">
+            <h3>Worker 反应</h3>
+            <ul>
+              <li>生成循环中持续检查取消标记。</li>
+              <li>发现标记后停止继续拼接输出。</li>
+              <li>任务状态改为 <code>cancelled</code>。</li>
+              <li>发布 <code>task_cancelled</code>，前端立即更新状态。</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2>参考的成熟模式</h2>
+        <div class="compare refs">
+          <article class="panel">
+            <h3>SSE 实时推送</h3>
+            <p>
+              MDN 的 Server-Sent Events 文档说明了浏览器可以通过 EventSource
+              接收服务端持续推送的数据。本项目借鉴这个模式，用 SSE 把 token
+              和任务终态推回前端。
+            </p>
+            <a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events">MDN：Using server-sent events</a>
+          </article>
+          <article class="panel">
+            <h3>异步任务队列</h3>
+            <p>
+              Celery 官方文档把 Celery 定义为基于分布式消息传递的任务队列。本项目采用 API
+              接单、Redis 排队、worker 执行的结构，避免 DeepSeek 长任务阻塞 HTTP 请求。
+            </p>
+            <a href="https://docs.celeryq.dev/en/stable/">Celery Documentation</a>
+          </article>
+          <article class="panel">
+            <h3>事件驱动处理</h3>
+            <p>
+              Stripe Webhook 文档强调通过异步事件通知应用处理后续业务。本项目同样把“任务状态变化”和“token
+              产生”视为事件，通过 Redis Pub/Sub 连接 worker 与 SSE。
+            </p>
+            <a href="https://docs.stripe.com/webhooks">Stripe Webhooks</a>
+          </article>
+          <article class="panel">
+            <h3>FastAPI + Celery + Redis 示例</h3>
+            <p>
+              开源示例中常见的 FastAPI、Celery、Redis 组合用于处理后台任务。本项目把这个组合扩展到 AI
+              文本生成场景，并补上任务记录、取消和流式展示。
+            </p>
+            <a href="https://github.com/testdrivenio/fastapi-celery">testdrivenio/fastapi-celery</a>
+          </article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
