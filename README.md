@@ -16,6 +16,38 @@
 - Docker Compose：用于一键启动 PostgreSQL、Redis、FastAPI API、Celery worker 和前端服务，配置文件是 `docker-compose.yml`。
 - Pytest：用于后端和 CLI 测试，测试代码位于 `backend/tests` 和 `cli/tests`。
 
+## 项目目录结构
+
+```text
+ai-text-processing/
+├── backend/                 # FastAPI 后端服务
+│   ├── app/
+│   │   ├── api/routes/      # HTTP API 路由，包括功能、任务、记录、取消和 SSE 接口
+│   │   ├── core/            # 配置读取和全局设置
+│   │   ├── db/              # SQLAlchemy 模型、数据库会话和仓储查询
+│   │   ├── schemas/         # Pydantic 请求/响应模型
+│   │   ├── services/        # DeepSeek 调用、Prompt 构建、Redis 事件、任务编排
+│   │   └── workers/         # Celery 应用和后台任务执行逻辑
+│   ├── alembic/             # 数据库迁移脚本
+│   └── tests/               # 后端单元测试和接口测试
+├── frontend/                # React + TypeScript 前端应用
+│   ├── src/
+│   │   ├── api/             # 前端请求后端 API 和 SSE 的封装
+│   │   ├── components/      # 通用页面组件，如布局、状态栏、结果展示
+│   │   └── pages/           # 功能列表、翻译、总结、任务记录页面
+│   └── package.json         # 前端依赖和构建脚本
+├── cli/                     # Python click 命令行工具
+│   ├── ai_app_cli/          # CLI 命令实现
+│   └── tests/               # CLI 测试
+├── docs/                    # API 说明、演示流程和开发过程文档
+├── spec/                    # 产品设计摘要
+├── docker-compose.yml       # 一键启动 PostgreSQL、Redis、API、worker、frontend
+├── skill.md                 # 给 Agent 使用的本地 AI 文本处理 skill
+├── agent.md                 # Agent 协作说明
+├── .env.example             # 环境变量模板
+└── README.md                # 项目说明文档
+```
+
 ## 项目运行链路
 
 用户在前端或 CLI 提交文本处理请求后，FastAPI 会先创建任务记录并写入 PostgreSQL，然后把任务投递到 Celery。Celery worker 从队列中取出任务，调用 DeepSeek 流式接口生成结果，并通过 Redis Pub/Sub 发布 token 事件。前端通过 SSE 订阅任务事件，实时展示输出；任务完成、失败或取消后，后端会更新 PostgreSQL 中的最终状态，任务记录页可继续筛选和查看详情。
