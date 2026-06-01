@@ -1,7 +1,7 @@
-# Product Design Summary
+# 产品设计摘要
 
-This project implements an AI text processing platform for Chinese-to-English translation, English-to-Chinese translation, and text summarization.
+本项目实现一个 AI 文本处理平台，提供中译英、英译中和文本总结三个核心功能。
 
-The first version uses React, FastAPI, PostgreSQL, Redis, Celery, and the DeepSeek streaming API. Users submit tasks from the web app or CLI, receive streaming output, cancel running tasks, and inspect persisted task records.
+第一版采用 React、FastAPI、PostgreSQL、Redis、Celery 和 DeepSeek 流式接口。用户可以从 Web 前端或 CLI 提交文本处理任务，实时接收流式输出，取消正在执行的任务，并在任务记录页查看已持久化的输入、输出、耗时、状态和错误信息。
 
-The full design record is maintained at `docs/superpowers/specs/2026-05-30-ai-text-processing-product-design.md`.
+完整设计记录维护在 `docs/superpowers/specs/2026-05-30-ai-text-processing-product-design.md`。

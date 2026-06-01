@@ -40,6 +40,7 @@ ai-text-processing/
 │   ├── ai_app_cli/          # CLI 命令实现
 │   └── tests/               # CLI 测试
 ├── docs/                    # API 说明、演示流程和开发过程文档
+├── res/                     # README 和答辩演示使用的功能截图
 ├── spec/                    # 产品设计摘要
 ├── docker-compose.yml       # 一键启动 PostgreSQL、Redis、API、worker、frontend
 ├── skill.md                 # 给 Agent 使用的本地 AI 文本处理 skill
@@ -51,6 +52,44 @@ ai-text-processing/
 ## 项目运行链路
 
 用户在前端或 CLI 提交文本处理请求后，FastAPI 会先创建任务记录并写入 PostgreSQL，然后把任务投递到 Celery。Celery worker 从队列中取出任务，调用 DeepSeek 流式接口生成结果，并把 token、完成、失败、取消等事件写入该任务专属的 Redis Stream，例如 `task:{task_id}:events`。前端通过 SSE 连接 `GET /api/task/{task_id}/stream`，后端会从 Redis Stream 的 `0-0` 开始补读事件并继续等待新事件，因此即使前端略晚建立 SSE 连接，也能尽量补齐已经产生的 token；任务完成、失败或取消后，后端会更新 PostgreSQL 中的最终状态，任务记录页可继续筛选和查看详情。
+
+## 功能演示
+
+### 功能列表
+
+首页通过 `GET /api/functions` 获取可用 AI 文本处理功能，用户可以进入中译英、英译中或文本总结页面。
+
+![功能列表](res/功能列表图.png)
+
+### 中译英
+
+中译英页面支持文本输入、语言方向展示、任务状态反馈和 SSE 流式结果渲染。
+
+![中译英](res/中译英.png)
+
+### 英译中
+
+英译中页面复用同一套任务创建与流式事件链路，只通过参数区分源语言和目标语言。
+
+![英译中](res/英译中.png)
+
+### 文本总结
+
+文本总结页面支持长文本输入和要点数控制，结果由 DeepSeek 流式返回并实时展示。
+
+![文本总结](res/任务总结.png)
+
+### 取消任务
+
+生成过程中点击取消后，前端调用 `DELETE /api/task/{task_id}`，后端写入取消标记，worker 检测到后停止继续生成并推送 `task_cancelled`。
+
+![任务中止-文本总结](res/任务中止-文本总结.png)
+
+### 任务记录
+
+任务记录页从 PostgreSQL 查询历史任务，支持按功能类型、状态和关键词筛选，并可查看输入、输出、耗时和错误信息。
+
+![任务记录](res/任务记录图.png)
 
 ## 本地运行
 
